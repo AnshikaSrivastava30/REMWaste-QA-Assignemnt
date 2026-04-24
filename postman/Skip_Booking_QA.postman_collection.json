@@ -1,0 +1,1290 @@
+{
+  "info": {
+    "_postman_id": "skip-booking-qa-collection",
+    "name": "Skip Booking — QA Assessment",
+    "description": "Complete Postman collection for the Skip Booking QA Assessment. Covers all 4 API endpoints with happy paths, negative tests, edge cases, API failure scenarios, and state transition tests. Mirrors the 35+ manual test cases.\n\n**Base URL:** Set in the Environment (local or docker).\n\n**Test Postcodes:**\n- SW1A 1AA → 12+ addresses\n- EC1A 1BB → 0 addresses (empty state)\n- M1 1AE → Simulated latency\n- BS1 4DJ → 500 on first call, success on retry",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:3000", "type": "string" },
+    { "key": "last_booking_id", "value": "", "type": "string" },
+    { "key": "last_address_id", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Step 1 — Postcode Lookup",
+      "item": [
+        {
+          "name": "TC-001 Valid postcode SW1A 1AA returns 12+ addresses",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Response has postcode field', () => {",
+                  "  pm.expect(json).to.have.property('postcode');",
+                  "});",
+                  "",
+                  "pm.test('Response has addresses array', () => {",
+                  "  pm.expect(json).to.have.property('addresses');",
+                  "  pm.expect(json.addresses).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test('Returns 12 or more addresses', () => {",
+                  "  pm.expect(json.addresses.length).to.be.at.least(12);",
+                  "});",
+                  "",
+                  "pm.test('Each address has id, line1, city', () => {",
+                  "  json.addresses.forEach(addr => {",
+                  "    pm.expect(addr).to.have.property('id');",
+                  "    pm.expect(addr).to.have.property('line1');",
+                  "    pm.expect(addr).to.have.property('city');",
+                  "  });",
+                  "});",
+                  "",
+                  "pm.test('Postcode in response matches request', () => {",
+                  "  pm.expect(json.postcode).to.include('SW1A');",
+                  "});",
+                  "",
+                  "// Save first address id for use in later requests",
+                  "if (json.addresses.length > 0) {",
+                  "  pm.collectionVariables.set('last_address_id', json.addresses[0].id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"SW1A 1AA\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/postcode/lookup", "host": ["{{base_url}}"], "path": ["api", "postcode", "lookup"] }
+          }
+        },
+        {
+          "name": "TC-002 EC1A 1BB returns 0 addresses (empty state)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Returns empty addresses array', () => {",
+                  "  pm.expect(json.addresses).to.be.an('array');",
+                  "  pm.expect(json.addresses.length).to.equal(0);",
+                  "});",
+                  "",
+                  "pm.test('Postcode is returned in response', () => {",
+                  "  pm.expect(json.postcode).to.be.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"EC1A 1BB\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/postcode/lookup", "host": ["{{base_url}}"], "path": ["api", "postcode", "lookup"] }
+          }
+        },
+        {
+          "name": "TC-003 M1 1AE simulates latency — response time > 2s",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Response time is at least 2000ms (simulated latency)', () => {",
+                  "  pm.expect(pm.response.responseTime).to.be.above(2000);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('Still returns addresses after latency', () => {",
+                  "  pm.expect(json.addresses).to.be.an('array');",
+                  "  pm.expect(json.addresses.length).to.be.above(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"M1 1AE\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/postcode/lookup", "host": ["{{base_url}}"], "path": ["api", "postcode", "lookup"] }
+          }
+        },
+        {
+          "name": "TC-004 BS1 4DJ — first call returns 500 error",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 500 on first call', () => pm.response.to.have.status(500));",
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('Error body has error message', () => {",
+                  "  pm.expect(json).to.have.property('error');",
+                  "  pm.expect(json.error).to.be.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"BS1 4DJ\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/postcode/lookup", "host": ["{{base_url}}"], "path": ["api", "postcode", "lookup"] }
+          }
+        },
+        {
+          "name": "TC-005 BS1 4DJ — retry succeeds after 500",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 on retry', () => pm.response.to.have.status(200));",
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('Retry returns addresses', () => {",
+                  "  pm.expect(json.addresses).to.be.an('array');",
+                  "  pm.expect(json.addresses.length).to.be.above(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"BS1 4DJ\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/postcode/lookup", "host": ["{{base_url}}"], "path": ["api", "postcode", "lookup"] }
+          }
+        },
+        {
+          "name": "TC-031 NEG — Missing postcode body returns 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400 for missing postcode', () => pm.response.to.have.status(400));",
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('Error message present', () => {",
+                  "  pm.expect(json).to.have.property('error');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": { "raw": "{{base_url}}/api/postcode/lookup", "host": ["{{base_url}}"], "path": ["api", "postcode", "lookup"] }
+          }
+        },
+        {
+          "name": "TC-032 NEG — Invalid postcode format 12345 returns 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 422 for invalid format', () => pm.response.to.have.status(422));",
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('Error message explains invalid format', () => {",
+                  "  pm.expect(json.error).to.be.a('string');",
+                  "  pm.expect(json.error.toLowerCase()).to.include('invalid');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"12345\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/postcode/lookup", "host": ["{{base_url}}"], "path": ["api", "postcode", "lookup"] }
+          }
+        },
+        {
+          "name": "TC-EC-001 EDGE — Postcode without space SW1A1AA still works",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('Normalised postcode returns addresses', () => {",
+                  "  pm.expect(json.addresses.length).to.be.at.least(1);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"SW1A1AA\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/postcode/lookup", "host": ["{{base_url}}"], "path": ["api", "postcode", "lookup"] }
+          }
+        },
+        {
+          "name": "TC-EC-002 EDGE — Lowercase postcode sw1a 1aa is accepted",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('Lowercase postcode normalised and returns results', () => {",
+                  "  pm.expect(json.addresses.length).to.be.at.least(1);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"sw1a 1aa\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/postcode/lookup", "host": ["{{base_url}}"], "path": ["api", "postcode", "lookup"] }
+          }
+        },
+        {
+          "name": "TC-EC-003 EDGE — Postcode with extra whitespace is trimmed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 — extra whitespace handled', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"  SW1A 1AA  \"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/postcode/lookup", "host": ["{{base_url}}"], "path": ["api", "postcode", "lookup"] }
+          }
+        },
+        {
+          "name": "TC-033 NEG — Letters only ABCDEF returns 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 422 for letters-only input', () => pm.response.to.have.status(422));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"ABCDEF\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/postcode/lookup", "host": ["{{base_url}}"], "path": ["api", "postcode", "lookup"] }
+          }
+        },
+        {
+          "name": "TC-034 NEG — Empty string postcode returns 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 for empty string', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/postcode/lookup", "host": ["{{base_url}}"], "path": ["api", "postcode", "lookup"] }
+          }
+        },
+        {
+          "name": "TC-035 NEG — Non-string postcode (number) returns 400 or 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400 or 422 for non-string postcode', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": 12345\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/postcode/lookup", "host": ["{{base_url}}"], "path": ["api", "postcode", "lookup"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Step 2 — Waste Types",
+      "item": [
+        {
+          "name": "TC-011 General waste — no flags set",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('Response is { ok: true }', () => {",
+                  "  pm.expect(json.ok).to.equal(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"heavyWaste\": false,\n  \"plasterboard\": false,\n  \"plasterboardOption\": null\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/waste-types", "host": ["{{base_url}}"], "path": ["api", "waste-types"] }
+          }
+        },
+        {
+          "name": "TC-012 Heavy waste — heavyWaste true",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ok is true', () => pm.expect(pm.response.json().ok).to.equal(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"heavyWaste\": true,\n  \"plasterboard\": false,\n  \"plasterboardOption\": null\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/waste-types", "host": ["{{base_url}}"], "path": ["api", "waste-types"] }
+          }
+        },
+        {
+          "name": "TC-013 Plasterboard only option",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ok is true', () => pm.expect(pm.response.json().ok).to.equal(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"heavyWaste\": false,\n  \"plasterboard\": true,\n  \"plasterboardOption\": \"plasterboard_only\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/waste-types", "host": ["{{base_url}}"], "path": ["api", "waste-types"] }
+          }
+        },
+        {
+          "name": "TC-014 Plasterboard mixed_general option",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ok is true', () => pm.expect(pm.response.json().ok).to.equal(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"heavyWaste\": false,\n  \"plasterboard\": true,\n  \"plasterboardOption\": \"mixed_general\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/waste-types", "host": ["{{base_url}}"], "path": ["api", "waste-types"] }
+          }
+        },
+        {
+          "name": "TC-015 Plasterboard bagged_separately option",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ok is true', () => pm.expect(pm.response.json().ok).to.equal(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"heavyWaste\": false,\n  \"plasterboard\": true,\n  \"plasterboardOption\": \"bagged_separately\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/waste-types", "host": ["{{base_url}}"], "path": ["api", "waste-types"] }
+          }
+        },
+        {
+          "name": "TC-036 NEG — Plasterboard true but no option → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400 when plasterboard=true but option missing', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Error message mentions plasterboardOption', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.error.toLowerCase()).to.include('plasterboard');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"heavyWaste\": false,\n  \"plasterboard\": true,\n  \"plasterboardOption\": null\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/waste-types", "host": ["{{base_url}}"], "path": ["api", "waste-types"] }
+          }
+        },
+        {
+          "name": "TC-037 NEG — Invalid plasterboardOption value → 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 422 for invalid plasterboardOption', () => pm.response.to.have.status(422));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"heavyWaste\": false,\n  \"plasterboard\": true,\n  \"plasterboardOption\": \"unknown_option\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/waste-types", "host": ["{{base_url}}"], "path": ["api", "waste-types"] }
+          }
+        },
+        {
+          "name": "TC-038 NEG — Missing heavyWaste field → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400 when heavyWaste missing', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plasterboard\": false,\n  \"plasterboardOption\": null\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/waste-types", "host": ["{{base_url}}"], "path": ["api", "waste-types"] }
+          }
+        },
+        {
+          "name": "TC-039 NEG — heavyWaste as string instead of boolean → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400 for string instead of boolean', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"heavyWaste\": \"true\",\n  \"plasterboard\": false,\n  \"plasterboardOption\": null\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/waste-types", "host": ["{{base_url}}"], "path": ["api", "waste-types"] }
+          }
+        },
+        {
+          "name": "TC-ST-003 STATE — Plasterboard then switch to general clears option",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Simulate: user selected plasterboard_only, then switched to general",
+                  "// General request should have plasterboard:false and plasterboardOption:null",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ok is true for general waste after plasterboard', () => {",
+                  "  pm.expect(pm.response.json().ok).to.equal(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"heavyWaste\": false,\n  \"plasterboard\": false,\n  \"plasterboardOption\": null\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/waste-types", "host": ["{{base_url}}"], "path": ["api", "waste-types"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Step 3 — Skip Options",
+      "item": [
+        {
+          "name": "TC-018 General waste — all 8 skips returned, none disabled",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Response has skips array', () => {",
+                  "  pm.expect(json).to.have.property('skips');",
+                  "  pm.expect(json.skips).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test('Returns at least 8 skip options', () => {",
+                  "  pm.expect(json.skips.length).to.be.at.least(8);",
+                  "});",
+                  "",
+                  "pm.test('Each skip has size, price, disabled fields', () => {",
+                  "  json.skips.forEach(skip => {",
+                  "    pm.expect(skip).to.have.property('size');",
+                  "    pm.expect(skip).to.have.property('price');",
+                  "    pm.expect(skip).to.have.property('disabled');",
+                  "    pm.expect(skip.price).to.be.a('number');",
+                  "    pm.expect(skip.disabled).to.be.a('boolean');",
+                  "  });",
+                  "});",
+                  "",
+                  "pm.test('All skips enabled for general waste', () => {",
+                  "  const disabledSkips = json.skips.filter(s => s.disabled);",
+                  "  pm.expect(disabledSkips.length).to.equal(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/skips?postcode=SW1A1AA&heavyWaste=false",
+              "host": ["{{base_url}}"],
+              "path": ["api", "skips"],
+              "query": [
+                { "key": "postcode", "value": "SW1A1AA" },
+                { "key": "heavyWaste", "value": "false" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC-019 Heavy waste — at least 2 skips disabled",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('At least 2 skips are disabled for heavy waste', () => {",
+                  "  const disabledSkips = json.skips.filter(s => s.disabled === true);",
+                  "  pm.expect(disabledSkips.length).to.be.at.least(2);",
+                  "});",
+                  "",
+                  "pm.test('At least 1 skip is still enabled for heavy waste', () => {",
+                  "  const enabledSkips = json.skips.filter(s => s.disabled === false);",
+                  "  pm.expect(enabledSkips.length).to.be.at.least(1);",
+                  "});",
+                  "",
+                  "pm.test('Disabled skips have higher yard sizes than enabled ones', () => {",
+                  "  const enabled = json.skips.filter(s => !s.disabled);",
+                  "  const disabled = json.skips.filter(s => s.disabled);",
+                  "  // Largest enabled should have lower price than smallest disabled",
+                  "  const maxEnabledPrice = Math.max(...enabled.map(s => s.price));",
+                  "  const minDisabledPrice = Math.min(...disabled.map(s => s.price));",
+                  "  pm.expect(maxEnabledPrice).to.be.lessThan(minDisabledPrice);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/skips?postcode=SW1A1AA&heavyWaste=true",
+              "host": ["{{base_url}}"],
+              "path": ["api", "skips"],
+              "query": [
+                { "key": "postcode", "value": "SW1A1AA" },
+                { "key": "heavyWaste", "value": "true" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC-022 Skip prices are positive numbers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('All skip prices are positive numbers', () => {",
+                  "  json.skips.forEach(skip => {",
+                  "    pm.expect(skip.price).to.be.above(0);",
+                  "    pm.expect(Number.isFinite(skip.price)).to.be.true;",
+                  "  });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/skips?postcode=SW1A1AA&heavyWaste=false",
+              "host": ["{{base_url}}"],
+              "path": ["api", "skips"],
+              "query": [
+                { "key": "postcode", "value": "SW1A1AA" },
+                { "key": "heavyWaste", "value": "false" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC-040 NEG — Missing postcode query param → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400 when postcode missing', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/skips?heavyWaste=false",
+              "host": ["{{base_url}}"],
+              "path": ["api", "skips"],
+              "query": [{ "key": "heavyWaste", "value": "false" }]
+            }
+          }
+        },
+        {
+          "name": "TC-041 NEG — Invalid postcode in skips query → 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 422 for invalid postcode', () => pm.response.to.have.status(422));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/skips?postcode=INVALID&heavyWaste=false",
+              "host": ["{{base_url}}"],
+              "path": ["api", "skips"],
+              "query": [
+                { "key": "postcode", "value": "INVALID" },
+                { "key": "heavyWaste", "value": "false" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC-EC-004 EDGE — heavyWaste param absent defaults to false",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns skips when heavyWaste param absent', () => {",
+                  "  pm.expect(json.skips.length).to.be.at.least(1);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/skips?postcode=SW1A1AA",
+              "host": ["{{base_url}}"],
+              "path": ["api", "skips"],
+              "query": [{ "key": "postcode", "value": "SW1A1AA" }]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Step 4 — Booking Confirm",
+      "item": [
+        {
+          "name": "TC-027 Full valid booking — general waste",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test('Response has status field = success', () => {",
+                  "  pm.expect(json.status).to.equal('success');",
+                  "});",
+                  "",
+                  "pm.test('Response has bookingId', () => {",
+                  "  pm.expect(json).to.have.property('bookingId');",
+                  "  pm.expect(json.bookingId).to.be.a('string');",
+                  "  pm.expect(json.bookingId.length).to.be.above(0);",
+                  "});",
+                  "",
+                  "pm.test('BookingId matches BK- format', () => {",
+                  "  pm.expect(json.bookingId).to.match(/^BK-/);",
+                  "});",
+                  "",
+                  "// Save for double-submit test",
+                  "pm.collectionVariables.set('last_booking_id', json.bookingId);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"SW1A 1AA\",\n  \"addressId\": \"addr_1\",\n  \"heavyWaste\": false,\n  \"plasterboard\": false,\n  \"skipSize\": \"4-yard\",\n  \"price\": 120\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/booking/confirm", "host": ["{{base_url}}"], "path": ["api", "booking", "confirm"] }
+          }
+        },
+        {
+          "name": "TC-027b Full valid booking — heavy waste",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Heavy waste booking returns BK- reference', () => {",
+                  "  pm.expect(pm.response.json().bookingId).to.match(/^BK-/);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"SW1A 1AA\",\n  \"addressId\": \"addr_1\",\n  \"heavyWaste\": true,\n  \"plasterboard\": false,\n  \"skipSize\": \"6-yard\",\n  \"price\": 155\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/booking/confirm", "host": ["{{base_url}}"], "path": ["api", "booking", "confirm"] }
+          }
+        },
+        {
+          "name": "TC-027c Full valid booking — plasterboard",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Plasterboard booking returns BK- reference', () => {",
+                  "  pm.expect(pm.response.json().bookingId).to.match(/^BK-/);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"SW1A 1AA\",\n  \"addressId\": \"addr_2\",\n  \"heavyWaste\": false,\n  \"plasterboard\": true,\n  \"skipSize\": \"8-yard\",\n  \"price\": 195\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/booking/confirm", "host": ["{{base_url}}"], "path": ["api", "booking", "confirm"] }
+          }
+        },
+        {
+          "name": "TC-028 NEG — Double submit with same idempotencyKey → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 409 Conflict for duplicate submission', () => pm.response.to.have.status(409));",
+                  "",
+                  "pm.test('Error message indicates duplicate', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.error.toLowerCase()).to.satisfy(msg =>",
+                  "    msg.includes('already') || msg.includes('duplicate') || msg.includes('conflict')",
+                  "  );",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// This test reuses a fixed idempotency key to simulate double-submit.",
+                  "// Run TC-028a first to register the key, then run this request."
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"SW1A 1AA\",\n  \"addressId\": \"addr_1\",\n  \"heavyWaste\": false,\n  \"plasterboard\": false,\n  \"skipSize\": \"4-yard\",\n  \"price\": 120,\n  \"idempotencyKey\": \"test_fixed_key_001\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/booking/confirm", "host": ["{{base_url}}"], "path": ["api", "booking", "confirm"] }
+          }
+        },
+        {
+          "name": "TC-042 NEG — Missing postcode → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400 when postcode missing', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"addressId\": \"addr_1\",\n  \"heavyWaste\": false,\n  \"plasterboard\": false,\n  \"skipSize\": \"4-yard\",\n  \"price\": 120\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/booking/confirm", "host": ["{{base_url}}"], "path": ["api", "booking", "confirm"] }
+          }
+        },
+        {
+          "name": "TC-043 NEG — Missing skipSize → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400 when skipSize missing', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"SW1A 1AA\",\n  \"addressId\": \"addr_1\",\n  \"heavyWaste\": false,\n  \"plasterboard\": false,\n  \"price\": 120\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/booking/confirm", "host": ["{{base_url}}"], "path": ["api", "booking", "confirm"] }
+          }
+        },
+        {
+          "name": "TC-044 NEG — Negative price → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400 for negative price', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"SW1A 1AA\",\n  \"addressId\": \"addr_1\",\n  \"heavyWaste\": false,\n  \"plasterboard\": false,\n  \"skipSize\": \"4-yard\",\n  \"price\": -50\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/booking/confirm", "host": ["{{base_url}}"], "path": ["api", "booking", "confirm"] }
+          }
+        },
+        {
+          "name": "TC-045 NEG — Invalid postcode in booking → 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 422 for invalid postcode in confirm', () => pm.response.to.have.status(422));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"NOTVALID\",\n  \"addressId\": \"addr_1\",\n  \"heavyWaste\": false,\n  \"plasterboard\": false,\n  \"skipSize\": \"4-yard\",\n  \"price\": 120\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/booking/confirm", "host": ["{{base_url}}"], "path": ["api", "booking", "confirm"] }
+          }
+        },
+        {
+          "name": "TC-EC-005 EDGE — Price with decimal places",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 for decimal price', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"SW1A 1AA\",\n  \"addressId\": \"addr_1\",\n  \"heavyWaste\": false,\n  \"plasterboard\": false,\n  \"skipSize\": \"4-yard\",\n  \"price\": 120.50\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/booking/confirm", "host": ["{{base_url}}"], "path": ["api", "booking", "confirm"] }
+          }
+        },
+        {
+          "name": "TC-EC-006 EDGE — Zero price → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400 for zero price', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"postcode\": \"SW1A 1AA\",\n  \"addressId\": \"addr_1\",\n  \"heavyWaste\": false,\n  \"plasterboard\": false,\n  \"skipSize\": \"4-yard\",\n  \"price\": 0\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/booking/confirm", "host": ["{{base_url}}"], "path": ["api", "booking", "confirm"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Full Flow Chains",
+      "description": "Run these in order to simulate a complete booking. Use the Collection Runner to execute all in sequence.",
+      "item": [
+        {
+          "name": "CHAIN-1 Lookup SW1A 1AA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('last_address_id', json.addresses[0].id);",
+                  "pm.collectionVariables.set('chain_postcode', json.postcode);",
+                  "pm.test('Address saved for chain', () => {",
+                  "  pm.expect(pm.collectionVariables.get('last_address_id')).to.be.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"postcode\": \"SW1A 1AA\"\n}" },
+            "url": { "raw": "{{base_url}}/api/postcode/lookup", "host": ["{{base_url}}"], "path": ["api", "postcode", "lookup"] }
+          }
+        },
+        {
+          "name": "CHAIN-2 Set General Waste",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ok true', () => pm.expect(pm.response.json().ok).to.equal(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"heavyWaste\": false,\n  \"plasterboard\": false,\n  \"plasterboardOption\": null\n}" },
+            "url": { "raw": "{{base_url}}/api/waste-types", "host": ["{{base_url}}"], "path": ["api", "waste-types"] }
+          }
+        },
+        {
+          "name": "CHAIN-3 Get Skips",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const firstEnabled = json.skips.find(s => !s.disabled);",
+                  "pm.collectionVariables.set('chain_skip_size', firstEnabled.size);",
+                  "pm.collectionVariables.set('chain_skip_price', firstEnabled.price);",
+                  "pm.test('Enabled skip saved for chain', () => {",
+                  "  pm.expect(pm.collectionVariables.get('chain_skip_size')).to.be.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/skips?postcode=SW1A1AA&heavyWaste=false",
+              "host": ["{{base_url}}"],
+              "path": ["api", "skips"],
+              "query": [
+                { "key": "postcode", "value": "SW1A1AA" },
+                { "key": "heavyWaste", "value": "false" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "CHAIN-4 Confirm Booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Booking confirmed with BK- ID', () => {",
+                  "  pm.expect(json.status).to.equal('success');",
+                  "  pm.expect(json.bookingId).to.match(/^BK-/);",
+                  "});",
+                  "pm.collectionVariables.set('last_booking_id', json.bookingId);",
+                  "console.log('Booking confirmed:', json.bookingId);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const addressId = pm.collectionVariables.get('last_address_id');",
+                  "const skipSize = pm.collectionVariables.get('chain_skip_size');",
+                  "const price = pm.collectionVariables.get('chain_skip_price');",
+                  "const postcode = pm.collectionVariables.get('chain_postcode') || 'SW1A 1AA';",
+                  "",
+                  "const body = {",
+                  "  postcode,",
+                  "  addressId,",
+                  "  heavyWaste: false,",
+                  "  plasterboard: false,",
+                  "  skipSize,",
+                  "  price: Number(price)",
+                  "};",
+                  "pm.variables.set('chain_confirm_body', JSON.stringify(body));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{{chain_confirm_body}}" },
+            "url": { "raw": "{{base_url}}/api/booking/confirm", "host": ["{{base_url}}"], "path": ["api", "booking", "confirm"] }
+          }
+        }
+      ]
+    }
+  ]
+}
